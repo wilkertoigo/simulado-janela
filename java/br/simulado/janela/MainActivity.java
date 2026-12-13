@@ -11,13 +11,15 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -48,11 +50,24 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        try {
+            montar();
+        } catch (Throwable t) {
+            mostrarFalha(t);
+        }
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (campoUrl != null) conectar();
+            }
+        }, 1200);
+    }
 
+    private void montar() {
         LinearLayout raiz = new LinearLayout(this);
         raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setBackgroundColor(0xFF0A0E12);
-        raiz.setPadding(24, 24, 24, 12);
+        raiz.setBackgroundColor(0xFFF2F4F7);
+        raiz.setPadding(20, 20, 20, 10);
 
         LinearLayout linhaTopo = new LinearLayout(this);
         linhaTopo.setOrientation(LinearLayout.HORIZONTAL);
@@ -60,7 +75,8 @@ public class MainActivity extends Activity {
         campoUrl.setText(URL_PADRAO);
         campoUrl.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
         campoUrl.setSingleLine(true);
-        campoUrl.setTextColor(0xFFECEFF1);
+        campoUrl.setTextColor(0xFF101418);
+        campoUrl.setHint("http://192.168.1.12:8090");
         campoUrl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button conectar = new Button(this);
         conectar.setText("Conectar");
@@ -73,11 +89,11 @@ public class MainActivity extends Activity {
         raiz.addView(linhaTopo);
 
         rotulo = new TextView(this);
-        rotulo.setTextColor(0xFFB0BEC5);
+        rotulo.setTextColor(0xFF101418);
+        rotulo.setBackgroundColor(0xFFFFFFFF);
         rotulo.setTextSize(14);
-        rotulo.setGravity(Gravity.START);
-        rotulo.setPadding(0, 8, 0, 8);
-        rotulo.setText("Toque em Conectar. Endereco do PC na mesma rede.");
+        rotulo.setPadding(12, 10, 12, 10);
+        rotulo.setText("iniciando...");
         raiz.addView(rotulo);
 
         mundo = new WorldView(this);
@@ -117,8 +133,22 @@ public class MainActivity extends Activity {
         setContentView(raiz);
     }
 
+    private void mostrarFalha(Throwable t) {
+        StringWriter sw = new StringWriter();
+        t.printStackTrace(new PrintWriter(sw));
+        ScrollView rolagem = new ScrollView(this);
+        TextView texto = new TextView(this);
+        texto.setTextSize(12);
+        texto.setTextColor(0xFFB00020);
+        texto.setBackgroundColor(0xFFFFFFFF);
+        texto.setPadding(20, 20, 20, 20);
+        texto.setText("Falha ao abrir o app:\n\n" + sw.toString());
+        rolagem.addView(texto);
+        setContentView(rolagem);
+    }
+
     private void atualizarPlay() {
-        play.setText(tocando ? "Pausar" : "Tocar");
+        if (play != null) play.setText(tocando ? "Pausar" : "Tocar");
     }
 
     private String base() {
@@ -131,7 +161,7 @@ public class MainActivity extends Activity {
         tocando = false;
         atualizarPlay();
         final String b = base();
-        rotulo.setText("Conectando em " + b + "...");
+        rotulo.setText("conectando em " + b + " ...");
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -144,7 +174,7 @@ public class MainActivity extends Activity {
                             try {
                                 mundo.configurar(meta);
                             } catch (Exception e) {
-                                rotulo.setText("Erro nos dados: " + e.getMessage());
+                                rotulo.setText("erro nos dados: " + e.getMessage());
                                 return;
                             }
                             rotulo.setText(meta.optString("cenario", "?") + " · seed "
@@ -157,10 +187,9 @@ public class MainActivity extends Activity {
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
-                            rotulo.setText("Sem conexao: " + e.getMessage());
-                            Toast.makeText(MainActivity.this,
-                                    "Confira o IP, a porta e o servidor no PC.",
-                                    Toast.LENGTH_LONG).show();
+                            rotulo.setText("sem conexao: " + e.getClass().getSimpleName()
+                                    + " " + e.getMessage());
+                            if (mundo != null) mundo.aviso("sem conexao com o PC");
                         }
                     });
                 }
@@ -190,7 +219,7 @@ public class MainActivity extends Activity {
                             try {
                                 mundo.aplicarFrame(frame);
                             } catch (Exception e) {
-                                rotulo.setText("Erro no quadro: " + e.getMessage());
+                                rotulo.setText("erro no quadro: " + e.getMessage());
                                 return;
                             }
                             atual = i;
@@ -208,7 +237,7 @@ public class MainActivity extends Activity {
                             carregando = false;
                             tocando = false;
                             atualizarPlay();
-                            rotulo.setText("Falhou o quadro " + i + ": " + e.getMessage());
+                            rotulo.setText("falhou o quadro " + i + ": " + e.getMessage());
                         }
                     });
                 }
@@ -219,7 +248,7 @@ public class MainActivity extends Activity {
     private String baixar(String endereco) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(endereco).openConnection();
         c.setConnectTimeout(4000);
-        c.setReadTimeout(6000);
+        c.setReadTimeout(8000);
         c.setRequestProperty("Accept", "application/json");
         try {
             int codigo = c.getResponseCode();

@@ -17,11 +17,12 @@ public class WorldView extends View {
     private float alturaMundo = 800f;
 
     private float[] zx0 = new float[0], zy0 = new float[0], zx1 = new float[0], zy1 = new float[0];
-    private String[] znome = new String[0];
     private int[] zcor = new int[0];
 
     private float[] ax = new float[0], ay = new float[0], cx = new float[0], cy = new float[0];
     private int[] acor = new int[0], ccor = new int[0];
+
+    private String aviso = "sem dados";
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
@@ -38,20 +39,24 @@ public class WorldView extends View {
         JSONArray zonas = meta.optJSONArray("zonas");
         int n = zonas == null ? 0 : zonas.length();
         zx0 = new float[n]; zy0 = new float[n]; zx1 = new float[n]; zy1 = new float[n];
-        znome = new String[n]; zcor = new int[n];
+        zcor = new int[n];
         for (int i = 0; i < n; i++) {
             JSONObject z = zonas.getJSONObject(i);
             zx0[i] = (float) z.optDouble("x0", 0);
             zy0[i] = (float) z.optDouble("y0", 0);
             zx1[i] = (float) z.optDouble("x1", larguraMundo);
             zy1[i] = (float) z.optDouble("y1", alturaMundo);
-            znome[i] = z.optString("nome", z.optString("id", "zona"));
             double risco = z.optDouble("risco", 0.5);
             int base = risco < 0.4 ? Color.rgb(76, 175, 80)
                     : risco < 0.7 ? Color.rgb(255, 179, 0)
                     : Color.rgb(229, 57, 53);
-            zcor[i] = Color.argb(46, Color.red(base), Color.green(base), Color.blue(base));
+            zcor[i] = Color.argb(70, Color.red(base), Color.green(base), Color.blue(base));
         }
+        invalidate();
+    }
+
+    public void aviso(String texto) {
+        aviso = texto;
         invalidate();
     }
 
@@ -84,6 +89,7 @@ public class WorldView extends View {
                     ? Color.rgb(129, 199, 132)
                     : Color.rgb(120, 144, 156);
         }
+        aviso = null;
         invalidate();
     }
 
@@ -106,7 +112,6 @@ public class WorldView extends View {
             p.setStyle(Paint.Style.FILL);
         }
 
-        p.setColor(Color.rgb(120, 144, 156));
         float meio = 5f;
         for (int i = 0; i < ccor.length; i++) {
             p.setColor(ccor[i]);
@@ -119,6 +124,13 @@ public class WorldView extends View {
         for (int i = 0; i < acor.length; i++) {
             p.setColor(acor[i]);
             c.drawCircle(ox + ax[i] * esc, oy + ay[i] * esc, raio, p);
+        }
+
+        if (aviso != null) {
+            p.setColor(Color.rgb(200, 210, 220));
+            p.setTextSize(34f);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(aviso, getWidth() / 2f, getHeight() / 2f, p);
         }
     }
 }
