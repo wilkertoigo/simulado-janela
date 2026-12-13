@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private TextView rotulo;
     private Button play;
     private int total;
+    private boolean vivo;
     private int atual = -1;
     private boolean tocando;
     private boolean carregando;
@@ -221,8 +222,10 @@ public class MainActivity extends Activity {
                                 rotulo.setText("erro no cenario: " + e.getMessage());
                             }
                             total = tot.optInt("total", 0);
+                            vivo = tot.optBoolean("vivo", false) || total == 0;
                             rotulo.setText("mundo " + mapa.optInt("largura", 0) + "x"
-                                    + mapa.optInt("altura", 0) + " · " + total + " quadros");
+                                    + mapa.optInt("altura", 0)
+                                    + (vivo ? " · ao vivo" : " · " + total + " quadros"));
                             atual = -1;
                             tocando = true;
                             atualizarPlay();
@@ -245,26 +248,37 @@ public class MainActivity extends Activity {
     private void carregar(final int i) {
         if (carregando) return;
         if (i < 0) return;
-        if (total > 0 && i >= total) {
+        if (!vivo && total > 0 && i >= total) {
             tocando = false;
             atualizarPlay();
             return;
         }
         carregando = true;
         final String b = base();
+        final String endereco = vivo ? b + "/quadro" : b + "/quadro?i=" + i;
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    final JSONObject quadro = new JSONObject(baixarTexto(b + "/quadro?i=" + i));
+                    final JSONObject quadro = new JSONObject(baixarTexto(endereco));
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
                             carregando = false;
                             mundo.aplicarQuadro(quadro, i);
                             atual = i;
-                            rotulo.setText("quadro " + i + "/" + Math.max(0, total - 1)
-                                    + " · tick " + quadro.optInt("tick", 0));
+                            JSONObject mente = quadro.optJSONObject("mente");
+                            if (mente != null) {
+                                rotulo.setText("ao vivo · fome " + mente.optInt("fome")
+                                        + " sede " + mente.optInt("sede")
+                                        + " energia " + mente.optInt("energia")
+                                        + " · " + mente.optString("acao")
+                                        + (mente.optBoolean("pensando") ? " · pensando..." : "")
+                                        + "\n" + mente.optString("motivo"));
+                            } else {
+                                rotulo.setText("quadro " + i + "/" + Math.max(0, total - 1)
+                                        + " · tick " + quadro.optInt("tick", 0));
+                            }
                             if (tocando) ui.postDelayed(passo, INTERVALO_MS);
                         }
                     });
