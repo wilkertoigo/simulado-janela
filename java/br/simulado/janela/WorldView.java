@@ -37,6 +37,11 @@ public class WorldView extends View {
     private float[] afase = new float[0];
     private boolean[] abebe = new boolean[0];
 
+    private String[] ok = new String[0];
+    private int[] ov = new int[0];
+    private int[] ordemObjetos = new int[0];
+    private float[] obx = new float[0], oby = new float[0], oba = new float[0], obf = new float[0];
+
     private float zoom = 1f;
     private float panX = 0f, panY = 0f;
     private float inicioX, inicioY, panInicioX, panInicioY;
@@ -80,6 +85,34 @@ public class WorldView extends View {
 
     public void setAtlas(Bitmap bmp) {
         atlas = bmp;
+        invalidate();
+    }
+
+    /** Arvores, arbustos, pedras, plantas e casa (mesma regra do Godot). */
+    public void configurarObjetos(JSONArray lista) throws Exception {
+        int n = lista == null ? 0 : lista.length();
+        ok = new String[n]; ov = new int[n];
+        obx = new float[n]; oby = new float[n]; oba = new float[n]; obf = new float[n];
+        for (int i = 0; i < n; i++) {
+            JSONObject o = lista.getJSONObject(i);
+            ok[i] = o.optString("k", "tree");
+            ov[i] = o.optInt("v", 0);
+            obx[i] = (float) o.optDouble("x", 0);
+            oby[i] = (float) o.optDouble("y", 0);
+            oba[i] = (float) o.optDouble("a", 2.5);
+            obf[i] = (float) o.optDouble("f", 0);
+        }
+        ordemObjetos = new int[n];
+        for (int i = 0; i < n; i++) ordemObjetos[i] = i;
+        for (int i = 1; i < n; i++) {
+            int atual = ordemObjetos[i];
+            int j = i - 1;
+            while (j >= 0 && oby[ordemObjetos[j]] > oby[atual]) {
+                ordemObjetos[j + 1] = ordemObjetos[j];
+                j--;
+            }
+            ordemObjetos[j + 1] = atual;
+        }
         invalidate();
     }
 
@@ -159,8 +192,21 @@ public class WorldView extends View {
             }
         }
 
-        // atores, do mais ao fundo (norte) para a frente (sul)
+        // cenario (arvores, pedras, casa), de tras para a frente
         float k = e / PX_TILE;
+        for (int idx = 0; idx < ordemObjetos.length; idx++) {
+            int i = ordemObjetos[idx];
+            float px = ox + obx[i] * e;
+            float py = oy + oby[i] * e;
+            if (px < -120 || py < -200 || px > getWidth() + 120 || py > getHeight() + 200) continue;
+            c.save();
+            c.translate(px, py);
+            c.scale(k, k);
+            desenharObjeto(c, ok[i], ov[i], oba[i], obf[i]);
+            c.restore();
+        }
+
+        // atores, do mais ao fundo (norte) para a frente (sul)
         for (int i = 0; i < anome.length; i++) {
             float px = ox + ax[i] * e;
             float py = oy + ay[i] * e;
@@ -172,6 +218,151 @@ public class WorldView extends View {
             else desenharAnimal(c, atipo[i], afase[i], abebe[i]);
             c.restore();
         }
+    }
+
+    /** Segue a_obj.gd: contorno escuro, 2 ou 3 tons e sombra no chao. */
+    private void desenharObjeto(Canvas c, String tipo, int variante, float alturaBlocos, float fase) {
+        float h = alturaBlocos * 16f;
+        if ("tree".equals(tipo)) {
+            sombra(c, 11f);
+            p.setColor(Color.rgb(150, 108, 66));
+            caminho.reset();
+            caminho.moveTo(-2.5f, 0);
+            caminho.lineTo(0, 0);
+            caminho.lineTo(0, -h * 0.55f);
+            caminho.lineTo(-1.8f, -h * 0.55f);
+            caminho.close();
+            c.drawPath(caminho, p);
+            p.setColor(Color.rgb(112, 78, 46));
+            caminho.reset();
+            caminho.moveTo(0, 0);
+            caminho.lineTo(2.5f, 0);
+            caminho.lineTo(1.8f, -h * 0.55f);
+            caminho.lineTo(0, -h * 0.55f);
+            caminho.close();
+            c.drawPath(caminho, p);
+            int escuro = Color.rgb(43, 94, 38), medio = Color.rgb(66, 130, 52), claro = Color.rgb(104, 168, 74);
+            float topo = -h;
+            if (variante == 0) {
+                circulo(c, 0, topo - 4f, 11f, escuro);
+                circulo(c, -4f, topo - 8f, 8f, medio);
+                circulo(c, -6f, topo - 11f, 4.5f, claro);
+            } else if (variante == 1) {
+                for (int i = 0; i < 3; i++) {
+                    float yy = -h * (0.42f + 0.2f * i);
+                    float w = 13f - 3.5f * i;
+                    p.setColor(i == 0 ? escuro : (i == 1 ? medio : claro));
+                    caminho.reset();
+                    caminho.moveTo(-w, yy + 5f);
+                    caminho.lineTo(0, yy - 8f);
+                    caminho.lineTo(w, yy + 5f);
+                    caminho.close();
+                    c.drawPath(caminho, p);
+                    pborda.setStrokeWidth(1.2f);
+                    pborda.setColor(OUT);
+                    c.drawPath(caminho, pborda);
+                }
+            } else {
+                circulo(c, 0, topo - 5f, 13f, medio);
+                circulo(c, -7f, topo - 9f, 7f, claro);
+                circulo(c, 7f, topo - 8f, 6f, escuro);
+            }
+            return;
+        }
+        if ("bush".equals(tipo)) {
+            sombra(c, 10f);
+            circulo(c, 0, -5f, 8f, Color.rgb(43, 94, 38));
+            circulo(c, -5f, -8f, 6f, Color.rgb(66, 130, 52));
+            circulo(c, 5f, -7f, 5.5f, Color.rgb(58, 118, 48));
+            circulo(c, -6f, -11f, 3f, Color.rgb(104, 168, 74));
+            p.setColor(Color.rgb(214, 84, 84));
+            c.drawCircle(-3f, -9f, 1.4f, p);
+            c.drawCircle(3f, -11f, 1.4f, p);
+            c.drawCircle(1f, -6f, 1.4f, p);
+            return;
+        }
+        if ("stone".equals(tipo)) {
+            sombra(c, 9f);
+            p.setColor(Color.rgb(128, 128, 134));
+            caminho.reset();
+            caminho.moveTo(-9f, 0);
+            caminho.lineTo(-6f, -7f);
+            caminho.lineTo(0, -10f);
+            caminho.lineTo(6f, -8f);
+            caminho.lineTo(9f, -2f);
+            caminho.lineTo(6f, 0);
+            caminho.close();
+            c.drawPath(caminho, p);
+            p.setColor(Color.rgb(168, 168, 172));
+            caminho.reset();
+            caminho.moveTo(-6f, -7f);
+            caminho.lineTo(0, -10f);
+            caminho.lineTo(0, 0);
+            caminho.lineTo(-9f, 0);
+            caminho.close();
+            c.drawPath(caminho, p);
+            p.setColor(Color.rgb(102, 102, 108));
+            caminho.reset();
+            caminho.moveTo(0, -10f);
+            caminho.lineTo(6f, -8f);
+            caminho.lineTo(9f, -2f);
+            caminho.lineTo(6f, 0);
+            caminho.lineTo(0, 0);
+            caminho.close();
+            c.drawPath(caminho, p);
+            return;
+        }
+        if ("house".equals(tipo)) {
+            sombra(c, 20f);
+            p.setColor(Color.rgb(226, 198, 152));
+            c.drawRect(-17f, -20f, 0f, 0f, p);
+            p.setColor(Color.rgb(196, 166, 120));
+            c.drawRect(0f, -20f, 17f, 0f, p);
+            p.setColor(Color.rgb(176, 128, 66));
+            caminho.reset();
+            caminho.moveTo(-21f, -20f);
+            caminho.lineTo(21f, -20f);
+            caminho.lineTo(0, -34f);
+            caminho.close();
+            c.drawPath(caminho, p);
+            pborda.setStrokeWidth(1.6f);
+            pborda.setColor(Color.rgb(128, 92, 44));
+            for (int i = 0; i < 3; i++) {
+                float yy = -22f - 4f * i;
+                float w = 17f - 5f * i;
+                c.drawLine(-w, yy, w, yy, pborda);
+            }
+            p.setColor(Color.rgb(92, 64, 40));
+            c.drawRect(2f, -11f, 9f, 0f, p);
+            p.setColor(Color.rgb(245, 222, 150));
+            c.drawRect(-13f, -16f, -7f, -10f, p);
+            return;
+        }
+        // planta: 3 folhas e uma flor
+        float sway = (float) Math.sin(fase) * 1.2f;
+        pborda.setStrokeWidth(1.6f);
+        int[] tons = {Color.rgb(52, 112, 44), Color.rgb(76, 146, 58), Color.rgb(96, 168, 70)};
+        for (int i = 0; i < 3; i++) {
+            float bx = -4f + 4f * i;
+            pborda.setColor(tons[i]);
+            c.drawLine(bx, 0f, bx + sway + (i - 1) * 2f, -7f - 2f * (i % 2), pborda);
+        }
+        p.setColor(variante == 2 ? Color.rgb(250, 210, 80) : Color.rgb(240, 120, 170));
+        c.drawCircle(sway, -9f, 2f, p);
+    }
+
+    private void sombra(Canvas c, float w) {
+        pSombra.setColor(Color.argb(56, 0, 0, 0));
+        oval.set(-w, -w * 0.38f, w, w * 0.38f);
+        c.drawOval(oval, pSombra);
+    }
+
+    private void circulo(Canvas c, float x, float y, float r, int cor) {
+        p.setColor(cor);
+        c.drawCircle(x, y, r, p);
+        pborda.setStrokeWidth(1.2f);
+        pborda.setColor(OUT);
+        c.drawCircle(x, y, r, pborda);
     }
 
     /** Segue f_animal.gd: corpo, pernas, pescoco, cabeca e detalhes por especie. */

@@ -200,6 +200,7 @@ public class MainActivity extends Activity {
             public void run() {
                 try {
                     final JSONObject mapa = new JSONObject(baixarTexto(b + "/mapa"));
+                    final JSONObject cenario = new JSONObject(baixarTexto(b + "/objetos"));
                     final JSONObject tot = new JSONObject(baixarTexto(b + "/total"));
                     final byte[] png = baixarBytes(b + "/atlas");
                     final Bitmap bmp = BitmapFactory.decodeByteArray(png, 0, png.length);
@@ -214,6 +215,11 @@ public class MainActivity extends Activity {
                             }
                             if (bmp == null) rotulo.setText("atlas invalido no servidor");
                             else mundo.setAtlas(bmp);
+                            try {
+                                mundo.configurarObjetos(cenario.optJSONArray("objetos"));
+                            } catch (Exception e) {
+                                rotulo.setText("erro no cenario: " + e.getMessage());
+                            }
                             total = tot.optInt("total", 0);
                             rotulo.setText("mundo " + mapa.optInt("largura", 0) + "x"
                                     + mapa.optInt("altura", 0) + " · " + total + " quadros");
