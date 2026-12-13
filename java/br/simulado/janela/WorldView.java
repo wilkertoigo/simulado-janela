@@ -536,6 +536,21 @@ public class WorldView extends View {
         }
     }
 
+    /** Coloca o protagonista no centro da tela. Retorna false se ainda nao ha quadro. */
+    public boolean centralizarProtagonista() {
+        for (int i = 0; i < anome.length; i++) {
+            if (atipo[i] != 0) continue;
+            if (getWidth() == 0 || getHeight() == 0) return false;
+            float e = escala();
+            panX = (mapaLarg / 2f - ax[i]) * e;
+            panY = (mapaAlt / 2f - ay[i]) * e;
+            arrastando = false;
+            invalidate();
+            return true;
+        }
+        return false;
+    }
+
     public void ajustar(float z) {
         zoom = Math.max(0.6f, Math.min(8f, z));
         invalidate();

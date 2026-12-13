@@ -118,7 +118,15 @@ public class MainActivity extends Activity {
                 if (tocando) carregar(atual + 1);
             }
         });
+        Button centro = new Button(this);
+        centro.setText("Centrar");
+        centro.setTextSize(12);
+        centro.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { mundo.centralizarProtagonista(); }
+        });
         barra.addView(menos, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        barra.addView(centro, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f));
         barra.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
         barra.addView(mais, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -229,6 +237,10 @@ public class MainActivity extends Activity {
                             atual = -1;
                             tocando = true;
                             atualizarPlay();
+                            mundo.post(new Runnable() {
+                                @Override
+                                public void run() { mundo.centralizarProtagonista(); }
+                            });
                             carregar(0);
                         }
                     });
