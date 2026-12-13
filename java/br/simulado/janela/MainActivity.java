@@ -1,6 +1,8 @@
 package br.simulado.janela;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,10 +10,13 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -22,13 +27,12 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
-/** Janela do Simulado: le o estado por wifi e mostra o mundo, quadro a quadro. */
+/** Janela do Simulado: le o mundo do PC por wifi e desenha com o mesmo atlas. */
 public class MainActivity extends Activity {
 
     private static final String URL_PADRAO = "http://192.168.1.12:8090";
-    private static final long INTERVALO_MS = 220;
+    private static final long INTERVALO_MS = 130;
 
     private WorldView mundo;
     private EditText campoUrl;
@@ -60,54 +64,48 @@ public class MainActivity extends Activity {
             public void run() {
                 if (campoUrl != null) conectar();
             }
-        }, 1200);
+        }, 800);
+    }
+
+    private void telaCheia() {
+        View raiz = getWindow().getDecorView();
+        raiz.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
     private void montar() {
-        LinearLayout raiz = new LinearLayout(this);
-        raiz.setOrientation(LinearLayout.VERTICAL);
-        raiz.setBackgroundColor(0xFFF2F4F7);
-        raiz.setPadding(20, 20, 20, 10);
-
-        LinearLayout linhaTopo = new LinearLayout(this);
-        linhaTopo.setOrientation(LinearLayout.HORIZONTAL);
-        campoUrl = new EditText(this);
-        campoUrl.setText(URL_PADRAO);
-        campoUrl.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
-        campoUrl.setSingleLine(true);
-        campoUrl.setTextColor(0xFF101418);
-        campoUrl.setHint("http://192.168.1.12:8090");
-        campoUrl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button conectar = new Button(this);
-        conectar.setText("Conectar");
-        conectar.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) { conectar(); }
-        });
-        linhaTopo.addView(campoUrl);
-        linhaTopo.addView(conectar);
-        raiz.addView(linhaTopo);
-
-        rotulo = new TextView(this);
-        rotulo.setTextColor(0xFF101418);
-        rotulo.setBackgroundColor(0xFFFFFFFF);
-        rotulo.setTextSize(14);
-        rotulo.setPadding(12, 10, 12, 10);
-        rotulo.setText("iniciando...");
-        raiz.addView(rotulo);
+        final LinearLayout coluna = new LinearLayout(this);
+        coluna.setOrientation(LinearLayout.VERTICAL);
+        coluna.setBackgroundColor(0xFF080C10);
 
         mundo = new WorldView(this);
-        mundo.setLayoutParams(new LinearLayout.LayoutParams(
+        FrameLayout quadro = new FrameLayout(this);
+        quadro.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        raiz.addView(mundo);
+        quadro.addView(mundo, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout linhaBaixo = new LinearLayout(this);
-        linhaBaixo.setOrientation(LinearLayout.HORIZONTAL);
-        Button anterior = new Button(this);
-        anterior.setText("<");
-        anterior.setOnClickListener(new View.OnClickListener() {
+        LinearLayout barra = new LinearLayout(this);
+        barra.setOrientation(LinearLayout.HORIZONTAL);
+        barra.setGravity(Gravity.CENTER_VERTICAL);
+        barra.setBackgroundColor(0xCC101418);
+        barra.setPadding(12, 8, 12, 8);
+
+        Button menos = new Button(this);
+        menos.setText("-");
+        menos.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void onClick(View v) { tocando = false; atualizarPlay(); carregar(Math.max(0, atual - 1)); }
+            public void onClick(View v) { mundo.ajustar(mundo.zoomAtual() / 1.4f); }
+        });
+        Button mais = new Button(this);
+        mais.setText("+");
+        mais.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { mundo.ajustar(mundo.zoomAtual() * 1.4f); }
         });
         play = new Button(this);
         play.setText("Tocar");
@@ -119,32 +117,67 @@ public class MainActivity extends Activity {
                 if (tocando) carregar(atual + 1);
             }
         });
-        Button proximo = new Button(this);
-        proximo.setText(">");
-        proximo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) { tocando = false; atualizarPlay(); carregar(atual + 1); }
-        });
-        linhaBaixo.addView(anterior, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        linhaBaixo.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
-        linhaBaixo.addView(proximo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        raiz.addView(linhaBaixo);
+        barra.addView(menos, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        barra.addView(play, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f));
+        barra.addView(mais, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        setContentView(raiz);
+        rotulo = new TextView(this);
+        rotulo.setTextColor(0xFFECEFF1);
+        rotulo.setBackgroundColor(0xCC101418);
+        rotulo.setTextSize(13);
+        rotulo.setPadding(14, 8, 14, 8);
+        rotulo.setText("iniciando...");
+
+        LinearLayout topo = new LinearLayout(this);
+        topo.setOrientation(LinearLayout.HORIZONTAL);
+        topo.setBackgroundColor(0xCC101418);
+        topo.setPadding(12, 8, 12, 8);
+        campoUrl = new EditText(this);
+        campoUrl.setText(URL_PADRAO);
+        campoUrl.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        campoUrl.setSingleLine(true);
+        campoUrl.setTextColor(0xFFECEFF1);
+        campoUrl.setTextSize(12);
+        campoUrl.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button conectar = new Button(this);
+        conectar.setText("Ir");
+        conectar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { conectar(); }
+        });
+        topo.addView(campoUrl);
+        topo.addView(conectar);
+
+        coluna.addView(topo);
+        coluna.addView(rotulo);
+        coluna.addView(quadro);
+        coluna.addView(barra);
+
+        final View conteudo = coluna;
+        conteudo.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int baixo = insets.getSystemWindowInsetBottom();
+                int cima = insets.getSystemWindowInsetTop();
+                v.setPadding(0, cima, 0, baixo);
+                return insets;
+            }
+        });
+
+        setContentView(coluna);
+        telaCheia();
     }
 
     private void mostrarFalha(Throwable t) {
         StringWriter sw = new StringWriter();
         t.printStackTrace(new PrintWriter(sw));
-        ScrollView rolagem = new ScrollView(this);
         TextView texto = new TextView(this);
         texto.setTextSize(12);
-        texto.setTextColor(0xFFB00020);
-        texto.setBackgroundColor(0xFFFFFFFF);
+        texto.setTextColor(0xFFFF8A80);
+        texto.setBackgroundColor(0xFF101418);
         texto.setPadding(20, 20, 20, 20);
         texto.setText("Falha ao abrir o app:\n\n" + sw.toString());
-        rolagem.addView(texto);
-        setContentView(rolagem);
+        setContentView(texto);
     }
 
     private void atualizarPlay() {
@@ -166,20 +199,27 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 try {
-                    final JSONObject meta = new JSONObject(baixar(b + "/meta"));
-                    total = meta.optInt("totalFrames", 0);
+                    final JSONObject mapa = new JSONObject(baixarTexto(b + "/mapa"));
+                    final JSONObject tot = new JSONObject(baixarTexto(b + "/total"));
+                    final byte[] png = baixarBytes(b + "/atlas");
+                    final Bitmap bmp = BitmapFactory.decodeByteArray(png, 0, png.length);
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
                             try {
-                                mundo.configurar(meta);
+                                mundo.configurar(mapa);
                             } catch (Exception e) {
-                                rotulo.setText("erro nos dados: " + e.getMessage());
+                                rotulo.setText("erro no mapa: " + e.getMessage());
                                 return;
                             }
-                            rotulo.setText(meta.optString("cenario", "?") + " · seed "
-                                    + meta.optInt("seed", 0) + " · " + total + " quadros");
+                            if (bmp == null) rotulo.setText("atlas invalido no servidor");
+                            else mundo.setAtlas(bmp);
+                            total = tot.optInt("total", 0);
+                            rotulo.setText("mundo " + mapa.optInt("largura", 0) + "x"
+                                    + mapa.optInt("altura", 0) + " · " + total + " quadros");
                             atual = -1;
+                            tocando = true;
+                            atualizarPlay();
                             carregar(0);
                         }
                     });
@@ -189,7 +229,6 @@ public class MainActivity extends Activity {
                         public void run() {
                             rotulo.setText("sem conexao: " + e.getClass().getSimpleName()
                                     + " " + e.getMessage());
-                            if (mundo != null) mundo.aviso("sem conexao com o PC");
                         }
                     });
                 }
@@ -211,22 +250,15 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 try {
-                    final JSONObject frame = new JSONObject(baixar(b + "/frame?i=" + i));
+                    final JSONObject quadro = new JSONObject(baixarTexto(b + "/quadro?i=" + i));
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
                             carregando = false;
-                            try {
-                                mundo.aplicarFrame(frame);
-                            } catch (Exception e) {
-                                rotulo.setText("erro no quadro: " + e.getMessage());
-                                return;
-                            }
+                            mundo.aplicarQuadro(quadro, i);
                             atual = i;
-                            JSONObject m = frame.optJSONObject("metricas");
-                            int vivos = m == null ? 0 : m.optInt("sobreviventes", 0);
-                            rotulo.setText("quadro " + i + "/" + (total - 1) + " · "
-                                    + frame.optString("tempoRestanteLabel", "") + " · vivos " + vivos);
+                            rotulo.setText("quadro " + i + "/" + Math.max(0, total - 1)
+                                    + " · tick " + quadro.optInt("tick", 0));
                             if (tocando) ui.postDelayed(passo, INTERVALO_MS);
                         }
                     });
@@ -245,24 +277,27 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private String baixar(String endereco) throws Exception {
+    private byte[] baixarBytes(String endereco) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(endereco).openConnection();
         c.setConnectTimeout(4000);
         c.setReadTimeout(8000);
-        c.setRequestProperty("Accept", "application/json");
         try {
             int codigo = c.getResponseCode();
             InputStream in = codigo >= 400 ? c.getErrorStream() : c.getInputStream();
             if (in == null) throw new Exception("HTTP " + codigo);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
+            byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             in.close();
             if (codigo >= 400) throw new Exception("HTTP " + codigo);
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+            return out.toByteArray();
         } finally {
             c.disconnect();
         }
+    }
+
+    private String baixarTexto(String endereco) throws Exception {
+        return new String(baixarBytes(endereco), "UTF-8");
     }
 }
