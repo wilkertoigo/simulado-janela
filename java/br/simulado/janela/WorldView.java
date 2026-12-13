@@ -30,6 +30,10 @@ public class WorldView extends View {
     private int[] rio = new int[0];
     private Bitmap atlas;
 
+    // folha do Muse: se o download funcionar, ela substitui o desenho por poligonos
+    private Bitmap sprites;
+    private java.util.HashMap<String, Rect> recortes = new java.util.HashMap<>();
+
     private String[] anome = new String[0];
     private float[] ax = new float[0], ay = new float[0];
     private int[] adir = new int[0];
@@ -53,6 +57,7 @@ public class WorldView extends View {
     private final Rect src = new Rect();
     private final Rect dst = new Rect();
     private final RectF oval = new RectF();
+    private final RectF dstF = new RectF();
     private final Path caminho = new Path();
 
     public WorldView(Context ctx) {
@@ -86,6 +91,57 @@ public class WorldView extends View {
     public void setAtlas(Bitmap bmp) {
         atlas = bmp;
         invalidate();
+    }
+
+    /**
+     * Usa a folha de sprites e os recortes do sprites.json.
+     * Se faltar algo, o desenho por poligonos continua valendo.
+     */
+    public void setSprites(Bitmap bmp, org.json.JSONObject json) {
+        if (bmp == null || json == null) return;
+        org.json.JSONObject q = json.optJSONObject("quadros");
+        if (q == null) return;
+        java.util.HashMap<String, Rect> novos = new java.util.HashMap<>();
+        java.util.Iterator<String> nomes = q.keys();
+        while (nomes.hasNext()) {
+            String nome = nomes.next();
+            org.json.JSONObject o = q.optJSONObject(nome);
+            if (o == null) continue;
+            int x = o.optInt("x", -1), y = o.optInt("y", -1);
+            int w = o.optInt("w", 0), h = o.optInt("h", 0);
+            if (x < 0 || y < 0 || w <= 0 || h <= 0) continue;
+            novos.put(nome, new Rect(x, y, x + w, y + h));
+        }
+        if (novos.isEmpty()) return;
+        sprites = bmp;
+        recortes = novos;
+        invalidate();
+    }
+
+    /** Recorta um quadro na escala de 1 tile = 16 px, com a base no ponto local (0,0). */
+    private boolean desenharSprite(Canvas c, String nome) {
+        if (sprites == null || nome == null) return false;
+        Rect r = recortes.get(nome);
+        if (r == null) return false;
+        dstF.set(-r.width() / 2f, -r.height(), r.width() / 2f, 0f);
+        c.drawBitmap(sprites, r, dstF, p);
+        return true;
+    }
+
+    private String nomeDoObjeto(String tipo, int variante) {
+        if ("tree".equals(tipo)) return "arvore_" + Math.abs(variante % 3);
+        if ("bush".equals(tipo)) return "arbusto";
+        if ("stone".equals(tipo)) return "pedra";
+        if ("house".equals(tipo)) return "casa";
+        return "planta";
+    }
+
+    private String nomeDoAtor(int tipo) {
+        if (tipo == 0) return "protagonista";
+        if (tipo == 1) return "veado";
+        if (tipo == 2) return "coelho";
+        if (tipo == 3) return "cabra";
+        return null;
     }
 
     /** Arvores, arbustos, pedras, plantas e casa (mesma regra do Godot). */
@@ -202,7 +258,9 @@ public class WorldView extends View {
             c.save();
             c.translate(px, py);
             c.scale(k, k);
-            desenharObjeto(c, ok[i], ov[i], oba[i], obf[i]);
+            if (!desenharSprite(c, nomeDoObjeto(ok[i], ov[i]))) {
+                desenharObjeto(c, ok[i], ov[i], oba[i], obf[i]);
+            }
             c.restore();
         }
 
@@ -214,8 +272,11 @@ public class WorldView extends View {
             c.save();
             c.translate(px, py);
             c.scale(k * adir[i], k);
-            if (atipo[i] == 0) desenharHumanoide(c, afase[i]);
-            else desenharAnimal(c, atipo[i], afase[i], abebe[i]);
+            String quadro = nomeDoAtor(atipo[i]);
+            if (!desenharSprite(c, quadro)) {
+                if (atipo[i] == 0) desenharHumanoide(c, afase[i]);
+                else desenharAnimal(c, atipo[i], afase[i], abebe[i]);
+            }
             c.restore();
         }
     }

@@ -213,6 +213,19 @@ public class MainActivity extends Activity {
                     final JSONObject tot = new JSONObject(baixarTexto(b + "/total"));
                     final byte[] png = baixarBytes(b + "/atlas");
                     final Bitmap bmp = BitmapFactory.decodeByteArray(png, 0, png.length);
+                    // folha do Muse: se falhar, o desenho por poligonos continua
+                    Bitmap folha = null;
+                    JSONObject recortes = null;
+                    try {
+                        byte[] sp = baixarBytes(b + "/sprites.png");
+                        folha = BitmapFactory.decodeByteArray(sp, 0, sp.length);
+                        recortes = new JSONObject(baixarTexto(b + "/sprites.json"));
+                    } catch (Exception e) {
+                        folha = null;
+                        recortes = null;
+                    }
+                    final Bitmap folhaFinal = folha;
+                    final JSONObject recortesFinal = recortes;
                     ui.post(new Runnable() {
                         @Override
                         public void run() {
@@ -224,6 +237,7 @@ public class MainActivity extends Activity {
                             }
                             if (bmp == null) rotulo.setText("atlas invalido no servidor");
                             else mundo.setAtlas(bmp);
+                            if (folhaFinal != null) mundo.setSprites(folhaFinal, recortesFinal);
                             try {
                                 mundo.configurarObjetos(cenario.optJSONArray("objetos"));
                             } catch (Exception e) {

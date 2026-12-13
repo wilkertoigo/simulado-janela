@@ -9,7 +9,7 @@
  * Uso:
  *   npx tsx tools/servidor_vivo.ts --host 192.168.1.12 --port 8090
  *
- * Rotas: /mapa /atlas /objetos /total /quadro
+ * Rotas: /mapa /atlas /objetos /total /quadro /sprites.png /sprites.json
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -32,6 +32,9 @@ const NOMES_BIOMA = [
 ];
 
 const NOMES_ANIMAL = ["Veado", "Coelho", "Cabra"];
+
+/** Folha de sprites do Muse (lida do disco a cada pedido, sem cache). */
+const PASTA_SPRITES = path.resolve(process.cwd(), "sprites_muse");
 
 function lerArgs(argv: string[]): Args {
   const raiz = process.cwd();
@@ -305,6 +308,18 @@ function main(): void {
       responder(res, "image/png", atlas);
       return;
     }
+    if (url.pathname === "/sprites.png" || url.pathname === "/sprites.json") {
+      const nome = url.pathname === "/sprites.png" ? "sprites.png" : "sprites.json";
+      const arquivo = path.join(PASTA_SPRITES, nome);
+      if (!fs.existsSync(arquivo)) {
+        res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ erro: `${nome} ainda nao existe em sprites_muse/` }));
+        return;
+      }
+      const corpo = fs.readFileSync(arquivo);
+      responder(res, nome.endsWith(".png") ? "image/png" : "application/json; charset=utf-8", corpo);
+      return;
+    }
     if (url.pathname === "/objetos") {
       responder(res, "application/json; charset=utf-8", JSON.stringify({ objetos }));
       return;
@@ -337,7 +352,7 @@ function main(): void {
     responder(res, "text/plain; charset=utf-8",
       `Mundo ao vivo\nmundo: ${mapa.largura}x${mapa.altura}\nobjetos: ${objetos.length}\n` +
       `modelo: opencode/muse-ember-1.1-free${args.semLlm ? " (desligado)" : ""}\n\n` +
-      `GET /mapa\nGET /atlas\nGET /objetos\nGET /total\nGET /quadro\n`);
+      `GET /mapa\nGET /atlas\nGET /objetos\nGET /total\nGET /quadro\nGET /sprites.png\nGET /sprites.json\n`);
   });
 
   servidor.listen(args.port, args.host, () => {
